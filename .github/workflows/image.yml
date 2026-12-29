@@ -1,0 +1,22 @@
+name: image
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publier
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/google/go-containerregistry/releases/download/v0.20.3/go-containerregistry_Linux_x86_64.tar.gz | tar xz crane
+          IMG="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/balt-9b:v1"
+          echo "$TOKEN" | ./crane auth login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ./crane mutate vllm/vllm-openai:v0.27.1 --platform linux/amd64 \
+            --entrypoint "vllm,serve" \
+            --cmd "QuantTrio/Qwen3.5-9B-AWQ,--served-model-name,balt-9b,--max-model-len,65536,--max-num-seqs,8,--gpu-memory-utilization,0.95,--enable-prefix-caching,--enable-auto-tool-choice,--tool-call-parser,qwen3_coder,--reasoning-parser,qwen3,--port,8000" \
+            -t "$IMG"
+          echo "IMAGE PRETE : $IMG"
